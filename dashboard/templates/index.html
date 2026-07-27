@@ -1,0 +1,1599 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>
+        EdgeSense Live Dashboard
+    </title>
+
+
+    <!-- Chart.js -->
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- Chart.js Date Adapter -->
+
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns"></script>
+
+
+    <style>
+
+        * {
+            box-sizing: border-box;
+        }
+
+
+        body {
+
+            font-family: Arial, sans-serif;
+
+            background: #f2f2f2;
+
+            margin: 0;
+
+            padding: 30px;
+
+            color: #333;
+
+        }
+
+
+        h1 {
+
+            text-align: center;
+
+            margin-bottom: 10px;
+
+        }
+
+
+        #status {
+
+            text-align: center;
+
+            margin-bottom: 20px;
+
+            color: #555;
+
+        }
+
+
+        /* =====================================================
+           SENSOR TYPE NAVIGATION
+        ===================================================== */
+
+        .sensor-navigation {
+
+            display: flex;
+
+            justify-content: center;
+
+            align-items: center;
+
+            gap: 10px;
+
+            flex-wrap: wrap;
+
+            margin-bottom: 25px;
+
+        }
+
+
+        .sensor-navigation button {
+
+            padding: 10px 18px;
+
+            border: none;
+
+            border-radius: 6px;
+
+            background: #007BFF;
+
+            color: white;
+
+            cursor: pointer;
+
+            font-size: 14px;
+
+        }
+
+
+        .sensor-navigation button:hover {
+
+            background: #0056b3;
+
+        }
+
+
+        .sensor-navigation button.active {
+
+            background: #003f88;
+
+            font-weight: bold;
+
+        }
+
+
+        /* =====================================================
+           CONTROLS
+        ===================================================== */
+
+        .controls {
+
+            display: flex;
+
+            justify-content: center;
+
+            gap: 10px;
+
+            margin-bottom: 25px;
+
+        }
+
+
+        .controls button {
+
+            padding: 10px 20px;
+
+            border: none;
+
+            border-radius: 6px;
+
+            background: #28a745;
+
+            color: white;
+
+            cursor: pointer;
+
+            font-size: 14px;
+
+        }
+
+
+        .controls button:hover {
+
+            background: #1e7e34;
+
+        }
+
+
+        /* =====================================================
+           GRAPH CONTAINER
+        ===================================================== */
+
+        .chart-container {
+
+            width: 100%;
+
+            max-width: 1200px;
+
+            height: 550px;
+
+            margin: 0 auto 30px auto;
+
+            padding: 20px;
+
+            background: white;
+
+            border-radius: 8px;
+
+            box-shadow:
+                0 2px 8px
+                rgba(0, 0, 0, 0.1);
+
+        }
+
+
+        /* =====================================================
+           TABLE
+        ===================================================== */
+
+        table {
+
+            border-collapse: collapse;
+
+            width: 100%;
+
+            background: white;
+
+            margin-top: 20px;
+
+        }
+
+
+        th,
+        td {
+
+            padding: 12px;
+
+            border: 1px solid #ddd;
+
+            text-align: center;
+
+        }
+
+
+        th {
+
+            background: #007BFF;
+
+            color: white;
+
+        }
+
+
+        .alert {
+
+            color: red;
+
+            font-weight: bold;
+
+        }
+
+
+        .normal {
+
+            color: green;
+
+            font-weight: bold;
+
+        }
+
+
+        /* =====================================================
+           MOBILE
+        ===================================================== */
+
+        @media (max-width: 768px) {
+
+            body {
+
+                padding: 15px;
+
+            }
+
+
+            .chart-container {
+
+                height: 450px;
+
+                padding: 10px;
+
+            }
+
+
+            table {
+
+                font-size: 12px;
+
+            }
+
+
+            th,
+            td {
+
+                padding: 8px;
+
+            }
+
+        }
+
+    </style>
+
+</head>
+
+
+<body>
+
+
+    <!-- =====================================================
+         TITLE
+    ====================================================== -->
+
+    <h1>
+
+        Fog & Edge Dashboard
+
+    </h1>
+
+
+    <!-- =====================================================
+         STATUS
+    ====================================================== -->
+
+    <div id="status">
+
+        Connecting...
+
+    </div>
+
+
+    <!-- =====================================================
+         SENSOR TYPE NAVIGATION
+    ====================================================== -->
+
+    <div
+        class="sensor-navigation"
+        id="sensor-navigation"
+    >
+
+        <!-- Buttons created dynamically -->
+
+    </div>
+
+
+    <!-- =====================================================
+         CONTROLS
+    ====================================================== -->
+
+    <div class="controls">
+
+        <button
+            onclick="loadSensorData()"
+        >
+
+            🔄 Get Latest Data
+
+        </button>
+
+    </div>
+
+
+    <!-- =====================================================
+         GRAPH
+    ====================================================== -->
+
+    <div class="chart-container">
+
+        <canvas
+            id="sensor-chart"
+        ></canvas>
+
+    </div>
+
+
+    <!-- =====================================================
+         LATEST SENSOR DATA TABLE
+    ====================================================== -->
+
+    <table>
+
+        <thead>
+
+            <tr>
+
+                <th>
+                    Sensor
+                </th>
+
+                <th>
+                    Type
+                </th>
+
+                <th>
+                    Value
+                </th>
+
+                <th>
+                    Alert
+                </th>
+
+                <th>
+                    Time
+                </th>
+
+            </tr>
+
+        </thead>
+
+
+        <tbody
+            id="sensor-table"
+        >
+
+        </tbody>
+
+    </table>
+
+
+    <script>
+
+
+        // =====================================================
+        // GLOBAL VARIABLES
+        // =====================================================
+
+        let allSensorData = [];
+
+        let selectedSensorType = "all";
+
+        let chart = null;
+
+
+        // =====================================================
+        // FETCH DATA
+        // =====================================================
+
+        async function loadSensorData() {
+
+            try {
+
+
+                const url =
+
+                    "/api/sensor-data?_="
+
+                    + Date.now();
+
+
+                const response =
+
+                    await fetch(
+
+                        url,
+
+                        {
+
+                            method: "GET",
+
+                            cache: "no-store"
+
+                        }
+
+                    );
+
+
+                if (!response.ok) {
+
+                    throw new Error(
+
+                        "HTTP error "
+
+                        + response.status
+
+                    );
+
+                }
+
+
+                const sensors =
+
+                    await response.json();
+
+
+                console.log(
+
+                    "Latest sensor data:",
+
+                    sensors
+
+                );
+
+
+                // -------------------------------------------------
+                // Store all DynamoDB data
+                // -------------------------------------------------
+
+                allSensorData = sensors;
+
+
+                // -------------------------------------------------
+                // Create navigation buttons
+                // -------------------------------------------------
+
+                createSensorNavigation();
+
+
+                // -------------------------------------------------
+                // Update graph
+                // -------------------------------------------------
+
+                updateChart();
+
+
+                // -------------------------------------------------
+                // Update table
+                // -------------------------------------------------
+
+                updateSensorTable();
+
+
+                // -------------------------------------------------
+                // Update status
+                // -------------------------------------------------
+
+                document.getElementById(
+
+                    "status"
+
+                ).textContent =
+
+                    "🟢 Live | Last updated: "
+
+                    + new Date()
+
+                        .toLocaleTimeString();
+
+
+            }
+
+
+            catch (error) {
+
+
+                console.error(
+
+                    "Dashboard error:",
+
+                    error
+
+                );
+
+
+                document.getElementById(
+
+                    "status"
+
+                ).textContent =
+
+                    "🔴 Backend connection error";
+
+
+            }
+
+        }
+
+
+        // =====================================================
+        // CREATE SENSOR TYPE NAVIGATION
+        //
+        // Groups sensors by TYPE.
+        //
+        // Example:
+        //
+        // Temperature
+        // Humidity
+        // Light
+        // Motion
+        // Air Quality
+        //
+        // =====================================================
+
+        function createSensorNavigation() {
+
+
+            const navigation =
+
+                document.getElementById(
+
+                    "sensor-navigation"
+
+                );
+
+
+            navigation.innerHTML = "";
+
+
+            // -------------------------------------------------
+            // Get unique sensor types
+            // -------------------------------------------------
+
+            const sensorTypes =
+
+                [
+
+                    ...
+
+                    new Set(
+
+                        allSensorData.map(
+
+                            sensor =>
+
+                                sensor.type
+
+                        )
+
+                    )
+
+                ];
+
+
+            // -------------------------------------------------
+            // Create ALL button
+            // -------------------------------------------------
+
+            const allButton =
+
+                document.createElement(
+
+                    "button"
+
+                );
+
+
+            allButton.textContent =
+
+                "All Sensors";
+
+
+            if (
+
+                selectedSensorType
+
+                ===
+
+                "all"
+
+            ) {
+
+                allButton.classList.add(
+
+                    "active"
+
+                );
+
+            }
+
+
+            allButton.onclick =
+
+                function() {
+
+
+                    selectedSensorType =
+
+                        "all";
+
+
+                    createSensorNavigation();
+
+
+                    updateChart();
+
+
+                    updateSensorTable();
+
+                };
+
+
+            navigation.appendChild(
+
+                allButton
+
+            );
+
+
+            // -------------------------------------------------
+            // Create button for every sensor TYPE
+            // -------------------------------------------------
+
+            sensorTypes.forEach(
+
+                sensorType => {
+
+
+                    const button =
+
+                        document.createElement(
+
+                            "button"
+
+                        );
+
+
+                    // -------------------------------------------------
+                    // Make display name
+                    // -------------------------------------------------
+
+                    let displayName =
+
+                        sensorType
+
+                            .replace(
+
+                                "_",
+
+                                " "
+
+                            );
+
+
+                    displayName =
+
+                        displayName
+
+                            .replace(
+
+                                /\b\w/g,
+
+                                char =>
+
+                                    char.toUpperCase()
+
+                            );
+
+
+                    button.textContent =
+
+                        displayName;
+
+
+                    // -------------------------------------------------
+                    // Highlight active button
+                    // -------------------------------------------------
+
+                    if (
+
+                        sensorType
+
+                        ===
+
+                        selectedSensorType
+
+                    ) {
+
+                        button.classList.add(
+
+                            "active"
+
+                        );
+
+                    }
+
+
+                    // -------------------------------------------------
+                    // Select sensor TYPE
+                    // -------------------------------------------------
+
+                    button.onclick =
+
+                        function() {
+
+
+                            selectedSensorType =
+
+                                sensorType;
+
+
+                            createSensorNavigation();
+
+
+                            updateChart();
+
+
+                            updateSensorTable();
+
+                        };
+
+
+                    navigation.appendChild(
+
+                        button
+
+                    );
+
+                }
+
+            );
+
+        }
+
+
+        // =====================================================
+        // UPDATE GRAPH
+        //
+        // X AXIS = TIME
+        //
+        // Y AXIS = SENSOR VALUE
+        //
+        // When selecting:
+        //
+        // Air Quality
+        //
+        // air_1
+        // air_2
+        // air_3
+        //
+        // are shown together.
+        //
+        // =====================================================
+
+        function updateChart() {
+
+
+            // -------------------------------------------------
+            // Filter data based on selected sensor TYPE
+            // -------------------------------------------------
+
+            let filteredData =
+
+                allSensorData;
+
+
+            if (
+
+                selectedSensorType
+
+                !==
+
+                "all"
+
+            ) {
+
+                filteredData =
+
+                    allSensorData.filter(
+
+                        sensor =>
+
+                            sensor.type
+
+                            ===
+
+                            selectedSensorType
+
+                    );
+
+            }
+
+
+            // -------------------------------------------------
+            // Group data by SENSOR ID
+            //
+            // This means:
+            //
+            // air_1 = one line
+            // air_2 = one line
+            // air_3 = one line
+            //
+            // But all appear in the SAME graph.
+            //
+            // -------------------------------------------------
+
+            const sensorGroups = {};
+
+
+            filteredData.forEach(
+
+                sensor => {
+
+
+                    if (
+
+                        !sensor.sensor_id
+
+                        ||
+
+                        sensor.value === undefined
+
+                        ||
+
+                        !sensor.timestamp
+
+                    ) {
+
+                        return;
+
+                    }
+
+
+                    if (
+
+                        !sensorGroups[
+
+                            sensor.sensor_id
+
+                        ]
+
+                    ) {
+
+                        sensorGroups[
+
+                            sensor.sensor_id
+
+                        ] = [];
+
+                    }
+
+
+                    sensorGroups[
+
+                        sensor.sensor_id
+
+                    ].push(
+
+                        sensor
+
+                    );
+
+                }
+
+            );
+
+
+            // -------------------------------------------------
+            // Create datasets
+            // -------------------------------------------------
+
+            const datasets = [];
+
+
+            Object.keys(
+
+                sensorGroups
+
+            ).forEach(
+
+                sensorId => {
+
+
+                    // -------------------------------------------------
+                    // Sort by timestamp
+                    // -------------------------------------------------
+
+                    const sensorData =
+
+                        sensorGroups[
+
+                            sensorId
+
+                        ].sort(
+
+                            (a, b) =>
+
+                                new Date(
+
+                                    a.timestamp
+
+                                )
+
+                                -
+
+                                new Date(
+
+                                    b.timestamp
+
+                                )
+
+                        );
+
+
+                    // -------------------------------------------------
+                    // Keep latest 30 readings
+                    // -------------------------------------------------
+
+                    const latestData =
+
+                        sensorData.slice(
+
+                            -30
+
+                        );
+
+
+                    // -------------------------------------------------
+                    // Create graph points
+                    //
+                    // X = Time
+                    //
+                    // Y = Value
+                    // -------------------------------------------------
+
+                    const graphData =
+
+                        latestData.map(
+
+                            sensor => ({
+
+                                x:
+
+                                    new Date(
+
+                                        sensor.timestamp
+
+                                    ),
+
+                                y:
+
+                                    Number(
+
+                                        sensor.value
+
+                                    )
+
+                            })
+
+                        );
+
+
+                    // -------------------------------------------------
+                    // Add sensor line
+                    // -------------------------------------------------
+
+                    datasets.push({
+
+                        label:
+
+                            sensorId,
+
+
+                        data:
+
+                            graphData,
+
+
+                        borderWidth: 2,
+
+
+                        tension: 0.3,
+
+
+                        fill: false,
+
+
+                        pointRadius: 4,
+
+
+                        pointHoverRadius: 7
+
+                    });
+
+                }
+
+            );
+
+
+            // -------------------------------------------------
+            // Get canvas
+            // -------------------------------------------------
+
+            const ctx =
+
+                document.getElementById(
+
+                    "sensor-chart"
+
+                );
+
+
+            // -------------------------------------------------
+            // Destroy previous graph
+            // -------------------------------------------------
+
+            if (chart) {
+
+                chart.destroy();
+
+            }
+
+
+            // -------------------------------------------------
+            // Get graph title
+            // -------------------------------------------------
+
+            let chartTitle =
+
+                "All Sensor Trends";
+
+
+            if (
+
+                selectedSensorType
+
+                !==
+
+                "all"
+
+            ) {
+
+
+                chartTitle =
+
+                    selectedSensorType
+
+                        .replace(
+
+                            "_",
+
+                            " "
+
+                        )
+
+                        .replace(
+
+                            /\b\w/g,
+
+                            char =>
+
+                                char.toUpperCase()
+
+                        )
+
+                        +
+
+                        " Sensor Trends";
+
+            }
+
+
+            // -------------------------------------------------
+            // Create graph
+            // -------------------------------------------------
+
+            chart = new Chart(
+
+                ctx,
+
+                {
+
+                    type: "line",
+
+
+                    data: {
+
+                        datasets:
+
+                            datasets
+
+                    },
+
+
+                    options: {
+
+                        responsive: true,
+
+
+                        maintainAspectRatio:
+
+                            false,
+
+
+                        interaction: {
+
+                            mode:
+
+                                "nearest",
+
+                            intersect:
+
+                                false
+
+                        },
+
+
+                        plugins: {
+
+                            title: {
+
+                                display: true,
+
+                                text:
+
+                                    chartTitle
+
+                            },
+
+
+                            legend: {
+
+                                display: true,
+
+                                position:
+
+                                    "top"
+
+                            },
+
+
+                            tooltip: {
+
+                                callbacks: {
+
+                                    label:
+
+                                        function(
+
+                                            context
+
+                                        ) {
+
+
+                                            return (
+
+                                                context.dataset.label
+
+                                                +
+
+                                                ": "
+
+                                                +
+
+                                                context.parsed.y
+
+                                            );
+
+                                        }
+
+                                }
+
+                            }
+
+                        },
+
+
+                        scales: {
+
+
+                            // -------------------------------------------------
+                            // X AXIS = TIME
+                            // -------------------------------------------------
+
+                            x: {
+
+                                type:
+
+                                    "time",
+
+
+                                time: {
+
+                                    tooltipFormat:
+
+                                        "yyyy-MM-dd HH:mm:ss",
+
+
+                                    displayFormats: {
+
+                                        second:
+
+                                            "HH:mm:ss",
+
+                                        minute:
+
+                                            "HH:mm",
+
+                                        hour:
+
+                                            "HH:mm"
+
+                                    }
+
+                                },
+
+
+                                title: {
+
+                                    display: true,
+
+                                    text:
+
+                                        "Time"
+
+                                }
+
+                            },
+
+
+                            // -------------------------------------------------
+                            // Y AXIS = VALUE
+                            // -------------------------------------------------
+
+                            y: {
+
+                                title: {
+
+                                    display: true,
+
+                                    text:
+
+                                        "Sensor Value"
+
+                                },
+
+
+                                beginAtZero: false
+
+                            }
+
+                        }
+
+                    }
+
+                }
+
+            );
+
+        }
+
+
+        // =====================================================
+        // UPDATE TABLE
+        //
+        // Shows latest reading for each sensor.
+        //
+        // The table also follows the selected sensor type.
+        //
+        // =====================================================
+
+        function updateSensorTable() {
+
+
+            const table =
+
+                document.getElementById(
+
+                    "sensor-table"
+
+                );
+
+
+            table.innerHTML = "";
+
+
+            // -------------------------------------------------
+            // Filter table by selected type
+            // -------------------------------------------------
+
+            let filteredData =
+
+                allSensorData;
+
+
+            if (
+
+                selectedSensorType
+
+                !==
+
+                "all"
+
+            ) {
+
+                filteredData =
+
+                    allSensorData.filter(
+
+                        sensor =>
+
+                            sensor.type
+
+                            ===
+
+                            selectedSensorType
+
+                    );
+
+            }
+
+
+            // -------------------------------------------------
+            // Find latest reading per sensor
+            // -------------------------------------------------
+
+            const latestSensors =
+
+                new Map();
+
+
+            filteredData.forEach(
+
+                sensor => {
+
+
+                    if (
+
+                        !sensor.sensor_id
+
+                    ) {
+
+                        return;
+
+                    }
+
+
+                    const existing =
+
+                        latestSensors.get(
+
+                            sensor.sensor_id
+
+                        );
+
+
+                    if (
+
+                        !existing
+
+                        ||
+
+                        new Date(
+
+                            sensor.timestamp
+
+                        )
+
+                        >
+
+                        new Date(
+
+                            existing.timestamp
+
+                        )
+
+                    ) {
+
+                        latestSensors.set(
+
+                            sensor.sensor_id,
+
+                            sensor
+
+                        );
+
+                    }
+
+                }
+
+            );
+
+
+            // -------------------------------------------------
+            // Add latest readings to table
+            // -------------------------------------------------
+
+            latestSensors.forEach(
+
+                sensor => {
+
+
+                    const row =
+
+                        document.createElement(
+
+                            "tr"
+
+                        );
+
+
+                    const isAlert =
+
+                        sensor.alert === true;
+
+
+                    row.innerHTML = `
+
+                        <td>
+
+                            ${
+                                sensor.sensor_id
+
+                                || "Unknown"
+
+                            }
+
+                        </td>
+
+
+                        <td>
+
+                            ${
+                                sensor.type
+
+                                || "Unknown"
+
+                            }
+
+                        </td>
+
+
+                        <td>
+
+                            ${
+                                sensor.value
+
+                                ?? "N/A"
+
+                            }
+
+                        </td>
+
+
+                        <td>
+
+                            <span class="${
+                                isAlert
+
+                                ? "alert"
+
+                                : "normal"
+
+                            }">
+
+                                ${
+                                    isAlert
+
+                                    ? "⚠️ "
+
+                                      +
+
+                                      (
+
+                                        sensor.message
+
+                                        || "Alert"
+
+                                      )
+
+                                    : "Normal"
+
+                                }
+
+                            </span>
+
+                        </td>
+
+
+                        <td>
+
+                            ${
+                                sensor.timestamp
+
+                                || "N/A"
+
+                            }
+
+                        </td>
+
+                    `;
+
+
+                    table.appendChild(
+
+                        row
+
+                    );
+
+                }
+
+            );
+
+        }
+
+
+        // =====================================================
+        // INITIAL LOAD
+        // =====================================================
+
+        loadSensorData();
+
+
+        // =====================================================
+        // AUTO REFRESH
+        //
+        // Refresh every 10 seconds.
+        // =====================================================
+
+        setInterval(
+
+            loadSensorData,
+
+            10000
+
+        );
+
+
+    </script>
+
+
+</body>
+
+</html>
